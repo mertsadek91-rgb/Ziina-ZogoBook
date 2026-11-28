@@ -67,7 +67,7 @@ export async function accountingSummary(from?: Date | null, to?: Date | null) {
   const accounts = await listAccounts();
   const [entries, sales] = await Promise.all([
     prisma.ledgerEntry.findMany({
-      select: { date: true, kind: true, amountFils: true, feeFils: true, fromAccountId: true, toAccountId: true, category: true },
+      select: { date: true, kind: true, amountFils: true, feeFils: true, fromAccountId: true, toAccountId: true, beneficiaryAccountId: true, category: true },
     }),
     loadSales(),
   ]);
@@ -100,6 +100,7 @@ const ENTRY_FIELDS = {
   feeFils: true,
   fromAccountId: true,
   toAccountId: true,
+  beneficiaryAccountId: true,
   category: true,
   description: true,
   reference: true,

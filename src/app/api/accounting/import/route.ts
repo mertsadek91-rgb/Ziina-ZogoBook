@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { validateEntry } from "@/lib/ledger-calc";
+import { validateLedgerEntry } from "@/lib/ledger-entry";
 import { jsonError } from "@/lib/api";
 
 // Bank statement lines, parsed and classified in the browser and reviewed by the user.
@@ -11,6 +11,7 @@ const Line = z.object({
   amountFils: z.number().int().positive(),
   fromAccountId: z.string().optional().nullable(),
   toAccountId: z.string().optional().nullable(),
+  beneficiaryAccountId: z.string().optional().nullable(),
   category: z.string().max(60).optional().nullable(),
   description: z.string().max(1000).optional().nullable(),
   reference: z.string().max(120).optional().nullable(),
@@ -45,15 +46,18 @@ export async function POST(req: Request) {
         feeFils: 0,
         fromAccountId: l.kind === "income" ? null : l.fromAccountId || null,
         toAccountId: l.kind === "transfer" || l.kind === "income" ? l.toAccountId || null : null,
+        beneficiaryAccountId: l.kind === "expense" ? l.beneficiaryAccountId || null : null,
         category: l.kind === "expense" ? l.category || "other" : null,
         description: l.description || null,
         reference: l.reference || null,
         source: "bank_csv",
         externalId: l.externalId,
       };
-      const bad = isNaN(date.getTime()) ? "date" : validateEntry(data);
-      if (bad) {
-        errors.push(`سطر ${i + 1}: ${bad}`);
+      try {
+        if (isNaN(date.getTime())) throw new Error("date");
+        await validateLedgerEntry(data);
+      } catch (err) {
+        errors.push(`سطر ${i + 1}: ${err instanceof Error ? err.message : String(err)}`);
         continue;
       }
       if (await prisma.ledgerEntry.findUnique({ where: { externalId: l.externalId } })) {

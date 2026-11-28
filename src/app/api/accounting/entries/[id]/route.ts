@@ -2,16 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { toFils } from "@/lib/money";
-import { validateEntry } from "@/lib/ledger-calc";
+import { validateLedgerEntry } from "@/lib/ledger-entry";
 import { dubaiMidday } from "@/lib/ledger-dates";
 import { jsonError } from "@/lib/api";
-
-const ERR: Record<string, string> = {
-  amount: "المبلغ يجب أن يكون أكبر من صفر",
-  accounts: "اختر الحساب المناسب لنوع العملية",
-  same_account: "لا يمكن التحويل من الحساب إلى نفسه",
-  kind: "نوع العملية غير صالح",
-};
 
 const Schema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -20,6 +13,7 @@ const Schema = z.object({
   fee: z.coerce.number().min(0).optional(),
   fromAccountId: z.string().optional().nullable(),
   toAccountId: z.string().optional().nullable(),
+  beneficiaryAccountId: z.string().optional().nullable(),
   category: z.string().max(60).optional().nullable(),
   description: z.string().max(1000).optional().nullable(),
   reference: z.string().max(120).optional().nullable(),
@@ -44,12 +38,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       feeFils: i.kind === "transfer" && i.fee ? toFils(i.fee) : 0,
       fromAccountId: i.kind === "income" ? null : i.fromAccountId || null,
       toAccountId: i.kind === "transfer" || i.kind === "income" ? i.toAccountId || null : null,
+      // Preserve the beneficiary when an older client omits the field during an edit.
+      beneficiaryAccountId: i.kind === "expense"
+        ? i.beneficiaryAccountId === undefined ? existing.beneficiaryAccountId : i.beneficiaryAccountId || null
+        : null,
       category: i.kind === "expense" ? i.category || "other" : null,
       description: i.description || null,
       reference: fromBank ? existing.reference : i.reference || null,
     };
-    const bad = validateEntry(data);
-    if (bad) throw new Error(ERR[bad] ?? bad);
+    await validateLedgerEntry(data);
     const entry = await prisma.ledgerEntry.update({ where: { id }, data });
     return NextResponse.json({ entry });
   } catch (err) {

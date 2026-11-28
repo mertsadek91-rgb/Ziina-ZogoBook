@@ -16,7 +16,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Alert, Badge, Button, Card } from "@/components/ui";
-import { AccountSelect, Money, useAccounts } from "@/components/ledger";
+import { AccountSelect, ExpenseBeneficiarySelect, Money, useAccounts } from "@/components/ledger";
 import { api } from "@/components/fetcher";
 import { useAcc } from "@/lib/i18n-acc";
 import { EXPENSE_CATEGORIES } from "@/lib/ledger-calc";
@@ -33,8 +33,10 @@ interface Entry {
   source: string;
   fromAccountId: string | null;
   toAccountId: string | null;
+  beneficiaryAccountId: string | null;
   fromAccount: { name: string } | null;
   toAccount: { name: string } | null;
+  beneficiaryAccount: { name: string } | null;
 }
 
 const KINDS = ["transfer", "expense", "bank_fee", "income"] as const;
@@ -74,6 +76,7 @@ export default function EntriesPage() {
     fee: "",
     fromAccountId: "",
     toAccountId: "",
+    beneficiaryAccountId: "",
     category: "ads",
     description: "",
     reference: "",
@@ -109,6 +112,7 @@ export default function EntriesPage() {
       fee: e.feeFils ? (e.feeFils / 100).toFixed(2) : "",
       fromAccountId: e.fromAccountId ?? "",
       toAccountId: e.toAccountId ?? "",
+      beneficiaryAccountId: e.beneficiaryAccountId ?? "",
       category: e.category ?? "ads",
       description: e.description ?? "",
       reference: e.reference ?? "",
@@ -261,15 +265,22 @@ export default function EntriesPage() {
             </div>
           )}
           {k === "expense" && (
-            <div>
-              <label>{a.category}</label>
-              <select value={form.category} onChange={(e) => set("category")(e.target.value)} className="py-2 text-xs">
-                {EXPENSE_CATEGORIES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c[lang]}
-                  </option>
-                ))}
-              </select>
+            <div className="space-y-3">
+              <div>
+                <label>{a.expense_beneficiary}</label>
+                <ExpenseBeneficiarySelect accounts={accounts} value={form.beneficiaryAccountId} onChange={set("beneficiaryAccountId")} />
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">{a.expense_beneficiary_hint}</p>
+              </div>
+              <div>
+                <label>{a.category}</label>
+                <select value={form.category} onChange={(e) => set("category")(e.target.value)} className="py-2 text-xs">
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c[lang]}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           <div>
@@ -308,6 +319,7 @@ export default function EntriesPage() {
 
       {/* Entries List and Filters (3 Cols on xl) */}
       <div className="space-y-4 xl:col-span-3">
+        <Alert tone="info">{a.legacy_expenses_hint}</Alert>
         {/* Filter Bar */}
         <Card className="grid grid-cols-2 gap-3 sm:grid-cols-4 p-3.5">
           <div>
@@ -390,6 +402,11 @@ export default function EntriesPage() {
                 </div>
 
                 {e.description && <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl">{e.description}</div>}
+                {e.kind === "expense" && (
+                  <div className="text-[11px] text-slate-500">
+                    {a.expense_beneficiary}: {e.beneficiaryAccount ? `${a.expense_personal}: ${e.beneficiaryAccount.name}` : a.expense_company}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px]">
                   <span className="text-slate-400">
@@ -450,6 +467,11 @@ export default function EntriesPage() {
                         {kindLabel(e.kind)}
                       </Badge>
                       {e.kind === "expense" && <div className="mt-1 text-[11px] text-slate-500">{categoryLabel(e.category)}</div>}
+                      {e.kind === "expense" && (
+                        <div className={`mt-1 text-[11px] ${e.beneficiaryAccount ? "text-amber-700" : "text-slate-500"}`}>
+                          {e.beneficiaryAccount ? `${a.expense_personal}: ${e.beneficiaryAccount.name}` : a.expense_company}
+                        </div>
+                      )}
                     </td>
                     <td className="p-3 text-xs font-medium text-slate-700">
                       {e.fromAccount?.name ?? "—"} {e.kind === "transfer" ? "→" : ""}{" "}

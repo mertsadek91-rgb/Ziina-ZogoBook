@@ -114,6 +114,7 @@ model LedgerAccount {
 
   outgoing LedgerEntry[] @relation("fromAccount")
   incoming LedgerEntry[] @relation("toAccount")
+  personalExpenses LedgerEntry[] @relation("expenseBeneficiary")
   payments Payment[]
 }
 
@@ -127,6 +128,9 @@ model LedgerEntry {
   fromAccount   LedgerAccount? @relation("fromAccount", fields: [fromAccountId], references: [id])
   toAccountId   String?
   toAccount     LedgerAccount? @relation("toAccount", fields: [toAccountId], references: [id])
+  // Null = shared company expense; a partner = personal expense charged only to that partner.
+  beneficiaryAccountId String?
+  beneficiaryAccount LedgerAccount? @relation("expenseBeneficiary", fields: [beneficiaryAccountId], references: [id])
   category      String?        @db.VarChar(60)
   description   String?        @db.Text
   reference     String?        @db.VarChar(120)
@@ -136,4 +140,5 @@ model LedgerEntry {
 
   @@index([date])
   @@index([kind])
+  @@index([beneficiaryAccountId])
 }

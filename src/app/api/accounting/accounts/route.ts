@@ -39,6 +39,10 @@ export async function POST(req: Request) {
     const current = await prisma.ledgerAccount.findUniqueOrThrow({ where: { id: body.id } });
     // Built-in accounts (Ziina, Stripe, Wio, the two partners) keep their type.
     if (body.kind && body.kind !== current.kind && current.key) throw new Error("لا يمكن تغيير نوع حساب أساسي");
+    if (current.kind === "partner" && body.kind && body.kind !== "partner" &&
+      await prisma.ledgerEntry.count({ where: { beneficiaryAccountId: body.id } })) {
+      throw new Error("لا يمكن تغيير نوع شريك له مصاريف شخصية. عدّل المستفيد من هذه المصاريف أولاً");
+    }
     const account = await prisma.ledgerAccount.update({
       where: { id: body.id },
       data: {

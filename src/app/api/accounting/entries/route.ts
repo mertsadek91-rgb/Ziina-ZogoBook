@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { toFils } from "@/lib/money";
-import { validateEntry } from "@/lib/ledger-calc";
+import { validateLedgerEntry } from "@/lib/ledger-entry";
 import { dubaiDayEnd, dubaiDayStart, dubaiMidday } from "@/lib/ledger-dates";
 import { jsonError } from "@/lib/api";
 
@@ -16,21 +16,14 @@ export async function GET(req: Request) {
     where: {
       ...(from || to ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
       ...(kind ? { kind } : {}),
-      ...(accountId ? { OR: [{ fromAccountId: accountId }, { toAccountId: accountId }] } : {}),
+      ...(accountId ? { OR: [{ fromAccountId: accountId }, { toAccountId: accountId }, { beneficiaryAccountId: accountId }] } : {}),
     },
-    include: { fromAccount: { select: { name: true } }, toAccount: { select: { name: true } } },
+    include: { fromAccount: { select: { name: true } }, toAccount: { select: { name: true } }, beneficiaryAccount: { select: { name: true } } },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     take: 1000,
   });
   return NextResponse.json({ entries });
 }
-
-const ERR: Record<string, string> = {
-  amount: "المبلغ يجب أن يكون أكبر من صفر",
-  accounts: "اختر الحساب المناسب لنوع العملية",
-  same_account: "لا يمكن التحويل من الحساب إلى نفسه",
-  kind: "نوع العملية غير صالح",
-};
 
 const Schema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -39,6 +32,7 @@ const Schema = z.object({
   fee: z.coerce.number().min(0).optional(),
   fromAccountId: z.string().optional().nullable(),
   toAccountId: z.string().optional().nullable(),
+  beneficiaryAccountId: z.string().optional().nullable(),
   category: z.string().max(60).optional().nullable(),
   description: z.string().max(1000).optional().nullable(),
   reference: z.string().max(120).optional().nullable(),
@@ -55,13 +49,13 @@ export async function POST(req: Request) {
       // Keep only the accounts that make sense for the kind.
       fromAccountId: i.kind === "income" ? null : i.fromAccountId || null,
       toAccountId: i.kind === "transfer" || i.kind === "income" ? i.toAccountId || null : null,
+      beneficiaryAccountId: i.kind === "expense" ? i.beneficiaryAccountId || null : null,
       category: i.kind === "expense" ? i.category || "other" : null,
       description: i.description || null,
       reference: i.reference || null,
       source: "manual",
     };
-    const bad = validateEntry(data);
-    if (bad) throw new Error(ERR[bad] ?? bad);
+    await validateLedgerEntry(data);
     const entry = await prisma.ledgerEntry.create({ data });
     return NextResponse.json({ entry });
   } catch (err) {

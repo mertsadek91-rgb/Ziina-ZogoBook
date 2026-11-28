@@ -12,7 +12,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { Alert, Button, Card, Badge } from "@/components/ui";
-import { Money, useAccounts } from "@/components/ledger";
+import { ExpenseBeneficiarySelect, Money, useAccounts } from "@/components/ledger";
 import { api } from "@/components/fetcher";
 import { useAcc } from "@/lib/i18n-acc";
 import { EXPENSE_CATEGORIES } from "@/lib/ledger-calc";
@@ -31,6 +31,7 @@ interface Row extends BankLine {
   kind: "transfer" | "expense" | "bank_fee" | "income" | "skip";
   fromAccountId?: string;
   toAccountId?: string;
+  beneficiaryAccountId?: string;
   category?: string;
 }
 
@@ -131,6 +132,7 @@ export default function ImportBankPage() {
               amountFils: Math.abs(r.amountFils),
               fromAccountId: r.fromAccountId,
               toAccountId: r.toAccountId,
+              beneficiaryAccountId: r.beneficiaryAccountId,
               category: r.category,
               description: lineText(r),
               reference: r.reference,
@@ -371,17 +373,25 @@ export default function ImportBankPage() {
                         </select>
                       )}
                       {r.kind === "expense" && (
-                        <select
-                          className="py-1 px-2 text-xs font-medium rounded-lg"
-                          value={r.category ?? "other"}
-                          onChange={(e) => update(i, { category: e.target.value })}
-                        >
-                          {EXPENSE_CATEGORIES.map((c) => (
-                            <option key={c.key} value={c.key}>
-                              {c[lang]}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="space-y-2">
+                          <select
+                            className="py-1 px-2 text-xs font-medium rounded-lg"
+                            value={r.category ?? "other"}
+                            onChange={(e) => update(i, { category: e.target.value })}
+                          >
+                            {EXPENSE_CATEGORIES.map((c) => (
+                              <option key={c.key} value={c.key}>
+                                {c[lang]}
+                              </option>
+                            ))}
+                          </select>
+                          <ExpenseBeneficiarySelect
+                            accounts={accounts}
+                            value={r.beneficiaryAccountId ?? ""}
+                            onChange={(value) => update(i, { beneficiaryAccountId: value })}
+                            className="py-1 px-2 text-xs font-medium rounded-lg"
+                          />
+                        </div>
                       )}
                       {(r.kind === "bank_fee" || r.kind === "income") && (
                         <span className="text-slate-400 font-medium">{acctName(bankId)}</span>

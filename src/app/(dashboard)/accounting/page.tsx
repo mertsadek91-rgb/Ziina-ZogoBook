@@ -202,6 +202,7 @@ export default function AccountingOverview() {
             <KpiCard
               title={a.expenses}
               value={formatMoney(r.expenses)}
+              subtext={r.personalExpenses ? `${a.personal_expenses}: ${formatMoney(r.personalExpenses)}` : undefined}
               icon={<Receipt className="h-5 w-5 text-amber-600" />}
             />
             <KpiCard
@@ -338,10 +339,13 @@ export default function AccountingOverview() {
                     </div>
 
                     <dl className="space-y-2 border-t border-slate-100 pt-3 text-xs">
+                      <Row label={a.gross_from_payments} fils={p.grossFromPayments} />
+                      <Row label={a.partner_gateway_fees} fils={-p.gatewayFees} />
                       <Row label={a.from_payments} fils={p.entitledFromPayments} />
                       {p.expensesPaid > 0 && <Row label={a.expenses_paid} fils={p.expensesPaid} />}
                       {p.paidIn > 0 && <Row label={a.paid_in} fils={p.paidIn} />}
                       {p.costShare !== 0 && <Row label={a.cost_share} fils={-p.costShare} />}
+                      {p.personalExpenses > 0 && <Row label={a.personal_expenses} fils={-p.personalExpenses} />}
                       <Row label={a.total_due} fils={p.due} strong />
                       <Row label={a.received} fils={-p.received} />
                       <div className="flex items-center justify-between border-t border-dashed border-slate-200 pt-2 text-sm">
@@ -490,9 +494,9 @@ export default function AccountingOverview() {
 
 function Row({ label, fils, strong }: { label: string; fils: number; strong?: boolean }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <dt className={strong ? "font-bold text-slate-800" : "text-slate-500 font-medium"}>{label}</dt>
-      <dd>
+      <dd className="shrink-0">
         <Money fils={fils} strong={strong} />
       </dd>
     </div>
@@ -510,6 +514,8 @@ function BankBox({ flows: f, data }: { flows: AccountFlows; data: Summary }) {
         ? a.box_income
         : l.kind === "expense"
           ? a.box_expenses
+          : l.kind === "personal_expense"
+            ? a.personal_expenses
           : l.kind === "bank_fee"
             ? a.box_bank_fees
             : a.box_transfer_fees;

@@ -69,6 +69,24 @@ export function AccountSelect({
   );
 }
 
+/** An expense's beneficiary is independent of the account funding it. */
+export function ExpenseBeneficiarySelect({ accounts, value, onChange, className }: {
+  accounts: Account[];
+  value: string;
+  onChange: (id: string) => void;
+  className?: string;
+}) {
+  const { a } = useAcc();
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={a.expense_beneficiary} className={className}>
+      <option value="">{a.expense_company}</option>
+      {accounts.filter((x) => x.kind === "partner").map((x) => (
+        <option key={x.id} value={x.id}>{a.expense_personal}: {x.name}</option>
+      ))}
+    </select>
+  );
+}
+
 /** Partner picker used on payments. Pass `partners` to avoid one request per row. */
 export function PartnerSelect({
   value,

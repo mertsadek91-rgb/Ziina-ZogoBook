@@ -55,6 +55,8 @@ const L = {
     income: "إيراد آخر",
     expense: "مصروف",
     expensePaid: "مصروف دفعه من حسابه",
+    personalExpense: "مصروف شخصي",
+    beneficiary: "المستفيد",
     bankFee: "رسوم بنكية",
     costShare: "حصته من",
     openPayment: "فتح الدفعة",
@@ -95,6 +97,8 @@ const L = {
     income: "Other income",
     expense: "Expense",
     expensePaid: "Expense paid personally",
+    personalExpense: "Personal expense",
+    beneficiary: "Beneficiary",
     bankFee: "Bank fee",
     costShare: "Share of",
     openPayment: "Open payment",
@@ -190,9 +194,11 @@ function Statements() {
         case "income":
           return l.income;
         case "expense":
-          return `${l.expense}: ${categoryLabel(r.category)}`;
+          return `${l.expense}: ${categoryLabel(r.category)}${r.counterpartId ? ` — ${l.beneficiary}: ${name(r.counterpartId)}` : ""}`;
         case "expense_paid":
-          return `${l.expensePaid}: ${categoryLabel(r.category)}`;
+          return `${l.expensePaid}: ${r.category === "bank_fee" ? l.bankFee : r.category === "transfer" ? l.transferFee : categoryLabel(r.category)}${r.counterpartId ? ` — ${l.beneficiary}: ${name(r.counterpartId)}` : ""}`;
+        case "personal_expense":
+          return `${l.personalExpense}: ${categoryLabel(r.category)} — ${l.transferFrom} ${name(r.counterpartId)}`;
         case "bank_fee":
           return l.bankFee;
         case "cost_share":
