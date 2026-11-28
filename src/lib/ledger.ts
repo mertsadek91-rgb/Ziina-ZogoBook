@@ -16,6 +16,7 @@ const DEFAULT_ACCOUNTS = [
   { key: "partner_mert", name: "Mert Sadek", kind: "partner", sortOrder: 3 },
   { key: "partner_nawras", name: "Nawras Tutunji", kind: "partner", sortOrder: 4 },
   { key: "stripe", name: "Stripe", kind: "gateway", sortOrder: 2 },
+  { key: "paypal", name: "PayPal", kind: "gateway", sortOrder: 2 },
 ];
 
 export async function ensureDefaultAccounts() {
@@ -36,7 +37,7 @@ export async function listAccounts() {
 /** Ziina sales that count as company revenue: completed, settled in AED, not test, not hidden. */
 async function loadSales(): Promise<SaleLite[]> {
   const rows = await prisma.payment.findMany({
-    where: { status: "completed", currency: "AED", test: false, archived: false },
+    where: { OR: [{ status: "completed" }, { status: "refunded", gateway: "paypal" }], currency: "AED", test: false, archived: false },
     select: {
       paidAt: true,
       createdAt: true,

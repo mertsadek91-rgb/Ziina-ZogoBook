@@ -22,6 +22,7 @@ import { useI18n } from "@/lib/i18n";
 import { PaymentsTable, type Row } from "./PaymentsTable";
 import { ReconcileButton } from "./ReconcileButton";
 import { StripeSyncButton } from "./StripeSyncButton";
+import { PayPalSyncButton } from "@/components/PayPalSyncButton";
 import { HideTestButton } from "./HideTestButton";
 import { WooSyncButton } from "./WooSyncButton";
 
@@ -35,6 +36,8 @@ interface PaymentsViewProps {
   payments: Row[];
   partners: { id: string; name: string }[];
   stripeEnabled?: boolean;
+  paypalEnabled?: boolean;
+  initialGateway?: string;
   wooEnabled?: boolean;
 }
 
@@ -46,6 +49,8 @@ export function PaymentsView({
   counts,
   visibleTestCount,
   stripeEnabled,
+  paypalEnabled,
+  initialGateway = "",
   wooEnabled,
   payments,
   partners,
@@ -85,6 +90,7 @@ export function PaymentsView({
     if (qVal.trim()) p.set("q", qVal.trim());
     if (fromVal) p.set("from", fromVal);
     if (toVal) p.set("to", toVal);
+    if (initialGateway) p.set("gateway", initialGateway);
     router.push(`/payments?${p.toString()}`);
   }
 
@@ -97,7 +103,7 @@ export function PaymentsView({
     setQ("");
     setFrom("");
     setTo("");
-    router.push(`/payments?tab=${tab}`);
+    router.push(`/payments?tab=${tab}${initialGateway ? `&gateway=${initialGateway}` : ""}`);
   }
 
   const hasFilters = Boolean(q || from || to);
@@ -123,6 +129,7 @@ export function PaymentsView({
     if (q) p.set("q", q);
     if (from) p.set("from", from);
     if (to) p.set("to", to);
+    if (initialGateway) p.set("gateway", initialGateway);
     return `/payments?${p.toString()}`;
   };
 
@@ -146,6 +153,10 @@ export function PaymentsView({
           {visibleTestCount > 0 && <HideTestButton count={visibleTestCount} />}
           {wooEnabled && <WooSyncButton />}
           {stripeEnabled && <StripeSyncButton />}
+          {paypalEnabled && <PayPalSyncButton />}
+          <select aria-label={lang === "ar" ? "بوابة الدفع" : "Payment gateway"} className="!w-auto !py-2 !text-xs" value={initialGateway} onChange={e=>{ const params=new URLSearchParams(window.location.search); params.set("gateway",e.target.value); router.push(`/payments?${params}`); }}>
+            <option value="">{lang === "ar" ? "كل البوابات" : "All gateways"}</option><option value="ziina">Ziina</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option>
+          </select>
           <ReconcileButton />
           <Link href="/quick-link">
             <Button variant="secondary" size="md">

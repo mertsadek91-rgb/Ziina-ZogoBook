@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui";
 import { api } from "@/components/fetcher";
 import { useI18n } from "@/lib/i18n";
+import { gatewayName } from "@/lib/gateways";
 
 interface Summary {
   fetched: number;
@@ -65,10 +66,10 @@ export function GatewayBadge({ gateway }: { gateway: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ring-1 ${
-        stripe ? "bg-indigo-50 text-indigo-600 ring-indigo-200" : "bg-teal-50 text-teal-700 ring-teal-200"
+        gateway === "paypal" ? "bg-blue-50 text-blue-700 ring-blue-200" : stripe ? "bg-indigo-50 text-indigo-600 ring-indigo-200" : "bg-teal-50 text-teal-700 ring-teal-200"
       }`}
     >
-      {stripe ? "Stripe" : "Ziina"}
+      {gatewayName(gateway)}
     </span>
   );
 }

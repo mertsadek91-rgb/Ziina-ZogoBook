@@ -151,7 +151,7 @@ export function PaymentActions({ payment }: { payment: P }) {
             <span>{payment.archived ? t.unhide_payment_btn : t.hide_payment_btn}</span>
           </Button>
 
-          {payment.source !== "csv" && payment.source !== "stripe" && (
+          {payment.gateway === "paypal" || (payment.source !== "csv" && payment.source !== "stripe") ? (
             <Button
               variant="secondary"
               size="sm"
@@ -159,14 +159,14 @@ export function PaymentActions({ payment }: { payment: P }) {
               onClick={() =>
                 run("refresh", async () => {
                   await api(`/api/payments/${payment.id}/refresh`, { method: "POST" });
-                  return lang === "ar" ? "تم تحديث الحالة من Ziina" : "Status refreshed from Ziina";
+                  return lang === "ar" ? "تم تحديث حالة الدفعة" : "Payment status refreshed";
                 })
               }
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busy === "refresh" ? "animate-spin" : ""}`} />
-              <span>{t.refresh_ziina_btn}</span>
+              <span>{payment.gateway === "paypal" ? (lang === "ar" ? "تحديث من PayPal" : "Refresh from PayPal") : t.refresh_ziina_btn}</span>
             </Button>
-          )}
+          ) : null}
 
           <Button
             variant="secondary"
@@ -209,7 +209,7 @@ export function PaymentActions({ payment }: { payment: P }) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label>{payment.gateway === "stripe" ? (lang === "ar" ? "رقم الطلب في Stripe" : "Stripe order number") : t.order_number_ziina}</label>
+            <label>{payment.gateway !== "ziina" ? (lang === "ar" ? "رقم الطلب" : "Order number") : t.order_number_ziina}</label>
             <div className="relative">
               <Hash className="pointer-events-none absolute top-1/2 -translate-y-1/2 ms-3 h-3.5 w-3.5 text-slate-400" />
               <input

@@ -4,20 +4,24 @@ import { PaymentsView } from "./PaymentsView";
 import { listAccounts } from "@/lib/ledger";
 import { stripeConfigured } from "@/lib/stripe";
 import { wooConfigured } from "@/lib/woo";
+import { paypalConfigured } from "@/lib/paypal";
 
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; q?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; from?: string; to?: string; gateway?: string }>;
 }) {
   const sp = await searchParams;
   const tab = (TABS.some((t) => t.key === sp.tab) ? sp.tab : "to_invoice") as Tab;
   const q = sp.q?.trim() || "";
+  const gateway = ["ziina", "stripe", "paypal"].includes(sp.gateway ?? "") ? sp.gateway : undefined;
+  const gatewayFilter = gateway ? { gateway } : {};
 
   const groups = await prisma.payment.groupBy({
     by: ["status", "zohoStatus", "zohoCandidateCount", "archived", "currency"],
+    where: gatewayFilter,
     _count: { _all: true },
     _sum: { amountFils: true },
   });
@@ -63,7 +67,7 @@ export default async function PaymentsPage({
     : {};
 
   const payments = await prisma.payment.findMany({
-    where: { AND: [whereForTab(tab), dateFilter, searchFilter] },
+    where: { AND: [whereForTab(tab), dateFilter, searchFilter, gatewayFilter] },
     orderBy: { createdAt: "desc" },
     take: 500,
   });
@@ -107,6 +111,8 @@ export default async function PaymentsPage({
       visibleTestCount={visibleTestCount}
       partners={partners}
       stripeEnabled={stripeConfigured()}
+      paypalEnabled={paypalConfigured()}
+      initialGateway={gateway ?? ""}
       wooEnabled={wooConfigured()}
       payments={serializedPayments}
     />

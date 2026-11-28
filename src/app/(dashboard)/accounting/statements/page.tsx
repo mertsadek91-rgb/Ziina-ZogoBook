@@ -9,6 +9,7 @@ import { api } from "@/components/fetcher";
 import { useAcc } from "@/lib/i18n-acc";
 import { aedToUsd, formatMoney } from "@/lib/money";
 import type { StatementLine } from "@/lib/ledger-calc";
+import { gatewayName } from "@/lib/gateways";
 
 interface StatementResponse {
   account: { id: string; name: string; kind: string; key: string | null };
@@ -181,7 +182,7 @@ function Statements() {
     (r: StatementResponse["rows"][number]) => {
       switch (r.type) {
         case "sale": {
-          const g = r.gateway === "stripe" ? "Stripe" : "Ziina";
+          const g = gatewayName(r.gateway);
           const who = [r.orderNumber ? `#${r.orderNumber}` : "", r.customerName ?? ""].filter(Boolean).join(" — ");
           return `${l.paymentOf} ${g}${who ? ` ${who}` : ""} (${l.gross} ${num(r.gross ?? 0)}، ${l.fee} ${num(r.fee ?? 0)})`;
         }

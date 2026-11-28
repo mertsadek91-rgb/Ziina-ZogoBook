@@ -29,6 +29,8 @@ model Payment {
   // What the customer paid in their own currency (e.g. 170.90 SAR); amountFils is always the settled AED amount.
   originalAmountFils Int?
   originalCurrency   String?   @db.VarChar(10)
+  originalFeeFils     Int?
+  exchangeRate       Decimal?  @db.Decimal(18, 8) // native currency to AED; accounting valuation, not a bank settlement
   paidAt         DateTime?
   cardBrand      String?   @db.VarChar(40)
   cardLast4      String?   @db.VarChar(8)
@@ -95,6 +97,23 @@ model SyncLog {
 model Setting {
   key   String @id @db.VarChar(100)
   value String @db.Text
+}
+
+// Idempotent source events, including refunds that arrive before their original payment.
+model PayPalEvent {
+  id              String   @id @db.VarChar(140)
+  mode            String   @db.VarChar(10)
+  transactionId   String   @db.VarChar(24)
+  eventCode       String   @db.VarChar(5)
+  referenceId     String?  @db.VarChar(24)
+  currency        String   @db.VarChar(3)
+  date            DateTime
+  sourceUpdatedAt DateTime
+  accounted       Boolean  @default(false)
+  payload         Json
+  @@index([mode, referenceId])
+  @@index([mode, date])
+  @@index([mode, accounted, date])
 }
 
 // ---------- Simple accounting (see src/lib/ledger.ts) ----------

@@ -217,6 +217,7 @@ export interface ClassifyContext {
   bankAccountId: string;
   gatewayAccountId?: string; // Ziina
   stripeAccountId?: string; // Stripe payouts arrive via Network International
+  paypalAccountId?: string;
   partners: { id: string; name: string }[];
 }
 
@@ -242,6 +243,9 @@ export function suggestBooking(line: BankLine, ctx: ClassifyContext): Suggestion
   const d = line.description;
   const bank = ctx.bankAccountId;
   const incoming = line.amountFils > 0;
+  if (incoming && ctx.paypalAccountId && /paypal/i.test(`${d} ${line.notes ?? ""}`)) {
+    return { kind: "transfer", fromAccountId: ctx.paypalAccountId, toAccountId: bank };
+  }
 
   // Stripe payouts to a UAE bank show as "From NETWORK INTERNATIONAL LLC" with a STRIPE-… note.
   if (incoming && ctx.stripeAccountId && /stripe|network international/i.test(`${d} ${line.notes ?? ""}`)) {

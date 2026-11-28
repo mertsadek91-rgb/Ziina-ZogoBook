@@ -7,6 +7,7 @@ import { fromFils } from "./money";
 import { reconcile } from "./reconcile";
 import { env } from "./env";
 import { normalizeOrderNumber, zohoNote } from "./order";
+import { refreshPayPalPayment } from "./paypal-sync";
 
 export class MatchReviewError extends Error {
   constructor(count: number) {
@@ -92,6 +93,7 @@ export async function syncToZoho(paymentId: string, opts: SyncOptions): Promise<
     // 1. Payment must really be completed in Ziina.
     step = "ziina_check";
     try {
+      if (p.gateway === "paypal") p = await refreshPayPalPayment(p);
       p = await refreshFromZiina(p);
     } catch (e) {
       // Intents created by another Ziina app (e.g. the online store's plugin) can't be read with this
@@ -103,8 +105,8 @@ export async function syncToZoho(paymentId: string, opts: SyncOptions): Promise<
       }
       await log(p.id, "ziina_check", true, "تعذّر التحقق من Ziina (Unauthorized) — اعتُمدت بيانات الدفعة المسجلة");
     }
-    if (p.status !== "completed") throw new Error(`الدفعة غير مكتملة في Ziina (الحالة: ${p.status})`);
-    if (p.currency !== "AED") throw new Error(`لم تتم تسوية الدفعة بالدرهم بعد (العملة: ${p.currency}) — حدّث من Ziina وأعد المحاولة`);
+    if (p.status !== "completed") throw new Error(`الدفعة غير مكتملة (الحالة: ${p.status})`);
+    if (p.currency !== "AED") throw new Error(`الدفعة ليست مقوّمة بالدرهم (العملة: ${p.currency}) — اضبط التحويل ثم حدّث من بوابة الدفع`);
 
     const reference = p.ziinaIntentId;
     // Partial refunds (recorded on the payment) are not invoiced: the invoice is for what was kept.

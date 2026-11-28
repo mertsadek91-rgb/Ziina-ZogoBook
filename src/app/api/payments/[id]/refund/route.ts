@@ -14,6 +14,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       .parse(await req.json());
     const p = await prisma.payment.findUniqueOrThrow({ where: { id } });
     if (p.gateway === "stripe") throw new Error("استردادات Stripe تُقرأ تلقائيًا من Stripe");
+    if (p.gateway === "paypal") throw new Error("استردادات PayPal تُقرأ تلقائياً؛ استخدم مزامنة PayPal");
     const fils = refundToSettledFils(p, body.amount, body.currency);
     const detail =
       body.currency === "AED"

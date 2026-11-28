@@ -23,6 +23,7 @@ import { useI18n } from "@/lib/i18n";
 import { PaymentActions } from "./PaymentActions";
 import { MatchPanel } from "./MatchPanel";
 import type { Candidate } from "@/lib/reconcile-match";
+import { gatewayName } from "@/lib/gateways";
 
 interface LogItem {
   id: string;
@@ -41,6 +42,8 @@ interface PaymentData {
   currency: string;
   originalAmountFils: number | null;
   originalCurrency: string | null;
+  originalFeeFils: number | null;
+  exchangeRate: string | null;
   status: string;
   zohoStatus: string;
   customerName: string | null;
@@ -106,7 +109,7 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
   };
 
   const isStripe = payment.gateway === "stripe";
-  const sourceLabel = isStripe
+  const sourceLabel = payment.gateway === "paypal" ? (lang === "ar" ? "مزامنة من PayPal" : "Synced from PayPal") : isStripe
     ? lang === "ar"
       ? "مزامنة من Stripe"
       : "Synced from Stripe"
@@ -127,7 +130,7 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
       : []),
     [t.tip, <span key="3" className="num text-slate-700">{formatMoney(payment.tipFils, payment.currency)}</span>],
     [
-      isStripe ? (lang === "ar" ? "رسوم Stripe" : "Stripe fees") : t.ziina_fees,
+      payment.gateway !== "ziina" ? (lang === "ar" ? `رسوم ${gatewayName(payment.gateway)}` : `${gatewayName(payment.gateway)} fees`) : t.ziina_fees,
       <span key="4" className="num text-slate-700">{formatMoney(payment.feeFils, payment.currency)}</span>,
     ],
     ...(payment.amountRefundedFils > 0
@@ -175,7 +178,7 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
         ] as [string, React.ReactNode, string?][])
       : []),
     [
-      isStripe ? "Stripe ID" : t.ziina_id,
+      payment.gateway !== "ziina" ? `${gatewayName(payment.gateway)} ID` : t.ziina_id,
       <span key="10" className="num text-xs text-slate-500 font-mono select-all">
         {payment.ziinaIntentId}
       </span>,
@@ -240,7 +243,7 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-50 text-purple-700 font-bold">
                 <CreditCard className="h-4 w-4" />
               </div>
-              <h2 className="text-sm font-bold text-slate-900">{t.ziina_details_title}</h2>
+              <h2 className="text-sm font-bold text-slate-900">{payment.gateway !== "ziina" ? gatewayName(payment.gateway) : t.ziina_details_title}</h2>
             </div>
 
             <dl className="mt-4 space-y-2.5 text-xs">
@@ -275,7 +278,7 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
               </div>
             )}
 
-            {!isStripe && payment.status === "completed" && (
+            {payment.gateway === "ziina" && payment.status === "completed" && (
               <RefundEditor
                 id={payment.id}
                 amountFils={payment.amountFils}
@@ -299,6 +302,12 @@ export function PaymentDetailClient({ payment }: { payment: PaymentData }) {
             </div>
 
             <dl className="mt-4 space-y-2.5 text-xs">
+              {payment.gateway === "paypal" && <div className="space-y-1 rounded-xl bg-blue-50 p-3 text-blue-800">
+                <p>{lang === "ar" ? "عمولة PayPal بالعملة الأصلية" : "PayPal fee in original currency"}: {formatMoney(payment.originalFeeFils ?? 0, payment.originalCurrency ?? payment.currency)}</p>
+                <p>{payment.exchangeRate
+                  ? (lang === "ar" ? `تقييم محاسبي: 1 ${payment.originalCurrency} = ${payment.exchangeRate} AED؛ التسوية البنكية الفعلية تُسجل عند التحويل.` : `Accounting valuation: 1 ${payment.originalCurrency} = ${payment.exchangeRate} AED; book actual bank settlements separately.`)
+                  : (lang === "ar" ? "تحتاج سعر تحويل للدرهم؛ هذه الدفعة لا تدخل حسابات الشركاء أو فواتير الدرهم بعد." : "Needs an AED rate; excluded from partner balances and AED invoices.")}</p>
+              </div>}
               {zohoRows.map(([label, val, copyVal], idx) => (
                 <div key={idx} className="flex items-center justify-between gap-3 py-1 border-b border-slate-50 last:border-0">
                   <dt className="text-slate-500 font-medium">{label}</dt>

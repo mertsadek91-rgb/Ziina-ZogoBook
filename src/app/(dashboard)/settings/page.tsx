@@ -17,6 +17,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { ItemPicker } from "@/components/ItemPicker";
 import { api } from "@/components/fetcher";
 import { useI18n } from "@/lib/i18n";
+import { PayPalSettings } from "@/components/PayPalSettings";
 
 interface SettingsResponse {
   settings: Record<string, string | null>;
@@ -95,6 +96,7 @@ export default function SettingsPage() {
       </div>
 
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      <PayPalSettings />
 
       {/* 2-Column Responsive Grid */}
       <div className="grid gap-6 lg:grid-cols-12">

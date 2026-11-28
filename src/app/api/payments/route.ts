@@ -11,8 +11,9 @@ import { assertPartner } from "@/lib/partners";
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const tab = (searchParams.get("tab") ?? "all") as Tab;
+  const gateway = searchParams.get("gateway");
   const payments = await prisma.payment.findMany({
-    where: whereForTab(tab),
+    where: { AND: [whereForTab(tab), ...(["ziina", "stripe", "paypal"].includes(gateway ?? "") ? [{ gateway: gateway! }] : [])] },
     orderBy: { createdAt: "desc" },
     take: 500,
   });

@@ -20,6 +20,7 @@ export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
 const THREE_DECIMALS = new Set(["BHD", "KWD", "OMR"]);
 
 export function decimalsOf(currency = "AED"): number {
+  if (["JPY", "HUF", "TWD"].includes(currency.toUpperCase())) return 0;
   return THREE_DECIMALS.has(currency.toUpperCase()) ? 3 : 2;
 }
 

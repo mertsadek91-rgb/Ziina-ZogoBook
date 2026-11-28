@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { refreshFromZiina } from "@/lib/sync";
 import { reconcile } from "@/lib/reconcile";
 import { syncStripe } from "@/lib/stripe-sync";
+import { syncPayPal } from "@/lib/paypal-sync";
 
 /**
  * Safety net for missed webhooks: re-fetch non-final intents from the last 30 days.
@@ -43,13 +44,17 @@ async function handler(req: Request) {
   }
 
   // Then check completed payments against Zoho (catches invoices/payments added or deleted there manually).
+  let paypal: unknown = null;
+  try { paypal = await syncPayPal(); }
+  catch (e) { errors.push(`paypal: ${e instanceof Error ? e.message : e}`); }
+
   let zoho: unknown = null;
   try {
     zoho = await reconcile({ sinceDays: 60 });
   } catch (e) {
     errors.push(`zoho reconcile: ${e instanceof Error ? e.message : e}`);
   }
-  return NextResponse.json({ checked: pending.length, updated, stripe, zoho, errors });
+  return NextResponse.json({ checked: pending.length, updated, stripe, paypal, zoho, errors });
 }
 
 export { handler as GET, handler as POST };

@@ -23,6 +23,7 @@ import { api } from "@/components/fetcher";
 import { useAcc } from "@/lib/i18n-acc";
 import { formatMoney, aedToUsd } from "@/lib/money";
 import type { AccountFlows, MoneyReconciliation, PartnerStatement, PeriodReport } from "@/lib/ledger-calc";
+import { gatewayName } from "@/lib/gateways";
 
 interface Summary {
   report: PeriodReport;
@@ -179,7 +180,7 @@ export default function AccountingOverview() {
               value={formatMoney(r.sales)}
               subtext={
                 r.salesByGateway.length > 1
-                  ? r.salesByGateway.map((g) => `${g.gateway === "stripe" ? "Stripe" : "Ziina"} ${formatMoney(g.sales)}`).join(" · ")
+                  ? r.salesByGateway.map((g) => `${gatewayName(g.gateway)} ${formatMoney(g.sales)}`).join(" · ")
                   : `${r.salesCount} ${a.payments_n}`
               }
               icon={<Wallet className="h-5 w-5 text-emerald-600" />}
@@ -189,7 +190,7 @@ export default function AccountingOverview() {
               value={formatMoney(r.gatewayFees)}
               subtext={
                 r.salesByGateway.length > 1
-                  ? r.salesByGateway.map((g) => `${g.gateway === "stripe" ? "Stripe" : "Ziina"} ${formatMoney(g.fees)}`).join(" · ")
+                  ? r.salesByGateway.map((g) => `${gatewayName(g.gateway)} ${formatMoney(g.fees)}`).join(" · ")
                   : undefined
               }
               icon={<CreditCard className="h-5 w-5 text-purple-600" />}
@@ -237,7 +238,7 @@ export default function AccountingOverview() {
                   <tbody className="divide-y divide-slate-100">
                     {r.salesByGateway.map((g) => (
                       <tr key={g.gateway}>
-                        <td className="px-5 py-2.5 font-semibold text-slate-800">{g.gateway === "stripe" ? "Stripe" : "Ziina"}</td>
+                        <td className="px-5 py-2.5 font-semibold text-slate-800">{gatewayName(g.gateway)}</td>
                         <td className="num px-5 py-2.5 text-end text-slate-600">{g.count}</td>
                         <td className="num px-5 py-2.5 text-end">{formatMoney(g.sales)}</td>
                         <td className="num px-5 py-2.5 text-end text-rose-600">{formatMoney(g.fees)}</td>

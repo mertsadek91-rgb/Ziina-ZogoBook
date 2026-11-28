@@ -21,6 +21,8 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
     currency: p.currency,
     originalAmountFils: p.originalAmountFils,
     originalCurrency: p.originalCurrency,
+    originalFeeFils: p.originalFeeFils,
+    exchangeRate: p.exchangeRate?.toString() ?? null,
     status: p.status,
     zohoStatus: p.zohoStatus,
     customerName: p.customerName,
