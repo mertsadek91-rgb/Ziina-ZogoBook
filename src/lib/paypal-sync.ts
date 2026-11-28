@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Payment } from "@prisma/client";
 import { prisma, getSetting, setSetting } from "./db";
 import { isPayPalSale, mapPayPalSale, PAYPAL_REFUNDS, PAYPAL_FEE_CREDITS, paypalExternalId, paypalRates, type PayPalTransaction } from "./paypal-map";
-import { listPayPalTransactions, paypalConfigured, paypalCursorKey, paypalMode } from "./paypal";
+import { PayPalError, listPayPalTransactions, paypalConfigured, paypalCursorKey, paypalMode } from "./paypal";
 
 const DAY = 86400000;
 export interface PayPalSyncSummary { fetched: number; created: number; updated: number; refundsUpdated: number; review: number; valuationPending: number; catchUpPending: boolean; syncedThrough: string | null }
@@ -70,7 +70,7 @@ export async function syncPayPal(): Promise<PayPalSyncSummary> {
   const lock = `${new Date(Date.now() + 15 * 60000).toISOString()}|${randomUUID()}`;
   await prisma.setting.upsert({ where: { key: lockKey }, create: { key: lockKey, value: "" }, update: {} });
   const acquired = await prisma.setting.updateMany({ where: { key: lockKey, value: { lt: new Date().toISOString() } }, data: { value: lock } });
-  if (!acquired.count) throw new Error("مزامنة PayPal أخرى تعمل الآن؛ انتظر اكتمالها");
+  if (!acquired.count) throw new PayPalError("مزامنة PayPal أخرى تعمل الآن؛ انتظر اكتمالها", 409);
   try {
     // The reporting API can lag by three hours; overlap also catches delayed fee/status changes.
     const now = new Date();

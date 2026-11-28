@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "./ui";
-import { api } from "./fetcher";
+import { api, ApiError } from "./fetcher";
 import { useI18n } from "@/lib/i18n";
 import type { PayPalSyncSummary } from "@/lib/paypal-sync";
 
@@ -26,7 +26,11 @@ export function PayPalSyncButton({ onSynced }: { onSynced?: () => void }) {
         if (!s.catchUpPending) break;
       }
       router.refresh(); onSynced?.();
-    } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
+    } catch (e) {
+      setMessage(e instanceof ApiError && [502, 504].includes(e.status)
+        ? (lang === "ar" ? "تعذر اتصال بوابة الخادم بالتطبيق أثناء مزامنة PayPal. أعد فحص الاتصال ثم حاول مجدداً." : "The server gateway could not complete PayPal sync. Check the connection and try again.")
+        : e instanceof Error ? e.message : String(e));
+    }
     finally { setBusy(false); }
   }
   return <div className="flex flex-wrap items-center gap-2">

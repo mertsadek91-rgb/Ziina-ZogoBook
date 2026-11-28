@@ -45,6 +45,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/paypal", () => ({
+  PayPalError: class extends Error { constructor(message:string,public status?:number){super(message);} },
   paypalConfigured: () => state.enabled,
   paypalMode: () => state.mode,
   paypalCursorKey: () => `paypal_synced_until_${state.mode}_v1`,
