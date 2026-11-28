@@ -38,7 +38,11 @@ async function get<T>(path: string, query: Record<string, string> = {}): Promise
       await new Promise(r => setTimeout(r, Math.min(5000, 1000 * 2 ** attempt))); continue;
     }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new PayPalError(response.status === 403 ? "PayPal: فعّل صلاحية Transaction Search للتطبيق ثم أعد فحص الاتصال" : `PayPal: ${data.name ?? response.status} — ${data.message ?? "request failed"}`, response.status);
+    if (!response.ok) throw new PayPalError(response.status === 403
+      ? path === "/v1/reporting/balances"
+        ? "PayPal: إذن قراءة الرصيد غير متاح لهذا التطبيق (reporting/balances/read)"
+        : "PayPal: فعّل صلاحية Transaction Search للتطبيق ثم أعد فحص الاتصال"
+      : `PayPal: ${data.name ?? response.status} — ${data.message ?? "request failed"}`, response.status);
     return data as T;
   }
   throw new PayPalError("PayPal: request failed after retries");

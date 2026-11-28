@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { paypalActivityName } from "@/lib/gateways";
 
 interface Status {
-  configured: boolean; ok?: boolean; error?: string; mode?: string; lastSync?: string | null; syncedThrough?: string | null;
+  configured: boolean; ok?: boolean; error?: string; balanceWarning?: string | null; mode?: string; lastSync?: string | null; syncedThrough?: string | null;
   rates?: Record<string, number>; historyStart?: string; bankCredits?: number; valuationPending?: number;
   balances?: { as_of_time?: string; balances: { currency: string; total_balance?: { value: string } }[] };
   review?: { transactionId: string; eventCode: string; date: string; currency: string; amount: string; fee: string; status: string }[];
@@ -34,6 +34,7 @@ export function PayPalSettings() {
     <p className="text-sm text-slate-600">{ar ? "استيراد الدفعات والعمولات والاستردادات ومتابعة حالاتها، وربطها بالشركاء وZoho. المزامنة تقرأ من PayPal ولا تنشئ دفعات أو تحويلات فيه." : "Import payments, fees and refunds, track their status, and assign partners or invoice in Zoho. Sync reads PayPal without creating payments or transfers."}</p>
     {error && <Alert tone="error">{error}</Alert>}
     {status?.error && <Alert tone="error">{status.error}</Alert>}
+    {status?.balanceWarning && <Alert tone="info">{ar ? "اتصال سجل الدفعات يعمل. قراءة رصيد PayPal غير متاحة حالياً؛ يمكن مزامنة الدفعات والعمولات والاستردادات. " : "Transaction reporting is connected. PayPal balance reporting is currently unavailable; payments, fees and refunds can still be synced. "}{status.balanceWarning}</Alert>}
     {!status?.configured && <div className="space-y-2 text-xs text-slate-600">
       <p>{ar ? "في إعدادات خادم Coolify أضف بيانات تطبيق PayPal Business، ثم أعد النشر:" : "In Coolify environment variables, add your PayPal Business app credentials and redeploy:"}</p>
       <p dir="ltr" className="font-mono">PAYPAL_CLIENT_ID · PAYPAL_CLIENT_SECRET · PAYPAL_MODE=live</p>

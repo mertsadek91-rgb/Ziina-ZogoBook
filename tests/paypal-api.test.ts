@@ -39,7 +39,11 @@ describe("PayPal reporting client", () => {
   });
   it("reports a missing Transaction Search permission clearly", async () => {
     fetchMock.mockResolvedValueOnce(json({ access_token: "token", expires_in: 3600 })).mockResolvedValueOnce(json({}, 403));
-    await expect(paypalBalances()).rejects.toThrow(/Transaction Search/);
+    await expect(listPayPalTransactions(new Date("2026-11-01"), new Date("2026-11-28"))).rejects.toThrow(/Transaction Search/);
+  });
+  it("identifies balance permission errors separately from Transaction Search", async () => {
+    fetchMock.mockResolvedValueOnce(json({ access_token: "token", expires_in: 3600 })).mockResolvedValueOnce(json({}, 403));
+    await expect(paypalBalances()).rejects.toThrow(/reporting\/balances\/read/);
   });
   it("rejects invalid environments, missing credentials, invalid ranges and truncated responses", async () => {
     vi.stubEnv("PAYPAL_MODE", "something-else"); expect(() => paypalMode()).toThrow();
