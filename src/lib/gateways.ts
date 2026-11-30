@@ -11,5 +11,6 @@ export function paypalActivityName(code: string, ar: boolean): string {
   if (code.startsWith("T02")) return ar ? "تحويل عملة" : "Currency conversion";
   if (code.startsWith("T03")) return ar ? "تمويل الحساب" : "Account funding";
   if (code.startsWith("T04")) return ar ? "سحب إلى البنك" : "Bank withdrawal";
+  if (code === "T0600") return ar ? "سحب إلى بطاقة ائتمان" : "Credit card withdrawal";
   return ar ? "حركة أخرى" : "Other activity";
 }

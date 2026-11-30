@@ -30,6 +30,10 @@ const SALES = new Set(["T0000", "T0002", "T0003", "T0004", "T0005", "T0006", "T0
 export const PAYPAL_REFUNDS = new Set(["T1106", "T1107", "T1201"]);
 export const PAYPAL_FEE_CREDITS = new Set(["T1108", "T1109"]);
 
+export function isPayPalSaleAdjustment(code: string): boolean {
+  return PAYPAL_REFUNDS.has(code) || PAYPAL_FEE_CREDITS.has(code) || code === "T1202";
+}
+
 export function paypalAmount(m: PayPalMoney): number {
   const digits = decimalsOf(m.currency_code);
   if (!new RegExp(`^-?\\d+(?:\\.\\d{1,${Math.max(1, digits)}})?$`).test(m.value) || (digits === 0 && Number(m.value) % 1 !== 0)) throw new Error("PayPal: invalid monetary amount");
@@ -74,6 +78,7 @@ export function mapPayPalSale(t: PayPalTransaction, related: PayPalTransaction[]
   const seen = new Set<string>();
   for (const event of related) {
     const r = event.transaction_info;
+    if (!isPayPalSaleAdjustment(r.transaction_event_code)) continue;
     const key = `${r.transaction_id}:${r.transaction_event_code}:${r.transaction_amount.currency_code}`;
     if (seen.has(key) || r.paypal_reference_id !== i.transaction_id || r.paypal_reference_id_type !== "TXN" || r.transaction_status !== "S") continue;
     seen.add(key);

@@ -55,6 +55,16 @@ describe("PayPal financial mapping", () => {
     expect(mapPayPalSale(eur, [], "live")).toMatchObject({ currency: "EUR", amountFils: 10000, feeFils: 500, exchangeRate: null });
     expect(mapPayPalSale(eur, [], "live", 4.01)).toMatchObject({ currency: "AED", amountFils: 40100, feeFils: 2005 });
   });
+  it("keeps both legs of a linked FX conversion out of sale fees and refunds", () => {
+    const euroSale = sale({ transaction_amount: { currency_code: "EUR", value: "22.00" }, fee_amount: { currency_code: "EUR", value: "-1.39" } });
+    const debit = refund("FX1", "-20.61", "T0200");
+    debit.transaction_info.transaction_amount.currency_code = "EUR";
+    const credit = refund("FX2", "21.90", "T0200");
+    expect(mapPayPalSale(euroSale, [debit, credit], "live")).toMatchObject({
+      currency: "EUR", amountFils: 2200, feeFils: 139, settledFils: 2061, amountRefundedFils: 0,
+    });
+    expect(() => mapPayPalSale(euroSale, [refund("R", "-1")], "live")).toThrow(/currency/);
+  });
   it("handles PayPal zero-decimal currencies without interpreting yen as cents", () => {
     const jpy = sale({ transaction_amount: { currency_code: "JPY", value: "1000" }, fee_amount: { currency_code: "JPY", value: "-50" } });
     const mapped = mapPayPalSale(jpy, [], "live", 0.025);

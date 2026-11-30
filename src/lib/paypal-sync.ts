@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Payment } from "@prisma/client";
 import { prisma, getSetting, setSetting } from "./db";
-import { isPayPalSale, mapPayPalSale, PAYPAL_REFUNDS, PAYPAL_FEE_CREDITS, paypalExternalId, paypalRates, type PayPalTransaction } from "./paypal-map";
+import { isPayPalSale, isPayPalSaleAdjustment, mapPayPalSale, paypalExternalId, paypalRates, type PayPalTransaction } from "./paypal-map";
 import { PayPalError, listPayPalTransactions, paypalConfigured, paypalCursorKey, paypalMode } from "./paypal";
 
 const DAY = 86400000;
@@ -53,7 +53,7 @@ async function rebuildPayment(id: string, mode: string, rates: Record<string, nu
   });
   summary[existing ? "updated" : "created"]++;
   if (existing && existing.amountRefundedFils !== fields.amountRefundedFils) summary.refundsUpdated++;
-  const accountedIds = events.filter(e => (e.transactionId === id && isPayPalSale(e.payload as unknown as PayPalTransaction)) || (e.referenceId === id && (e.payload as unknown as PayPalTransaction).transaction_info.transaction_status === "S" && (PAYPAL_REFUNDS.has(e.eventCode) || PAYPAL_FEE_CREDITS.has(e.eventCode) || e.eventCode === "T1202"))).map(e => e.id);
+  const accountedIds = events.filter(e => (e.transactionId === id && isPayPalSale(e.payload as unknown as PayPalTransaction)) || (e.referenceId === id && (e.payload as unknown as PayPalTransaction).transaction_info.transaction_status === "S" && isPayPalSaleAdjustment(e.eventCode))).map(e => e.id);
   await prisma.payPalEvent.updateMany({ where: { id: { in: accountedIds } }, data: { accounted: true } });
   if (!existing || existing.status !== fields.status || existing.feeFils !== fields.feeFils || existing.amountRefundedFils !== fields.amountRefundedFils || existing.currency !== fields.currency) {
     await prisma.syncLog.create({ data: { paymentId: payment.id, step: "paypal", success: true, detail: `PayPal ${id}: ${fields.status}; ${fields.originalCurrency}; ${rate ? `AED rate ${rate}` : "awaiting AED valuation"}; fees ${fields.originalFeeFils}; refunded ${fields.amountRefundedFils}` } });
