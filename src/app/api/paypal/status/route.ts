@@ -20,7 +20,7 @@ export async function GET() {
     const balances = balanceResult.status === "fulfilled" ? balanceResult.value : null;
     const balanceWarning = balanceResult.status === "rejected" ? String(balanceResult.reason instanceof Error ? balanceResult.reason.message : balanceResult.reason) : null;
     const events = await prisma.payPalEvent.findMany({ where: { mode, accounted: false }, orderBy: { date: "desc" }, take: 30 });
-    const review = events.map(e => { const i = (e.payload as unknown as PayPalTransaction).transaction_info; return { transactionId: e.transactionId, eventCode: e.eventCode, date: e.date, currency: e.currency, amount: i.transaction_amount.value, fee: i.fee_amount?.value ?? "0", status: i.transaction_status }; });
+    const review = events.map(e => { const i = (e.payload as unknown as PayPalTransaction).transaction_info; return { transactionId: e.transactionId, referenceId: e.referenceId, eventCode: e.eventCode, date: e.date, currency: e.currency, amount: i.transaction_amount.value, fee: i.fee_amount?.value ?? "0", status: i.transaction_status }; });
     const bankCredits = await prisma.ledgerEntry.count({ where: { kind: "income", source: "bank_csv", description: { contains: "paypal" }, toAccount: { kind: "bank" } } });
     const valuationPending = await prisma.payment.count({ where: { gateway: "paypal", test: mode === "sandbox", currency: { not: "AED" }, archived: false } });
     return NextResponse.json({ configured: true, ok: true, mode, balances, balanceWarning, rates: paypalRates(), historyStart: paypalHistoryStart().toISOString(), syncedThrough: await getSetting(paypalCursorKey()), lastSync: await getSetting(`paypal_last_sync_${mode}`), review, bankCredits, valuationPending });

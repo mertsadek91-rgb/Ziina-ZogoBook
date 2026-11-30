@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPayPalSale, mapPayPalSale, paypalAmount, paypalRates, type PayPalTransaction } from "@/lib/paypal-map";
+import { isPayPalSale, linkedPayPalRate, mapPayPalSale, paypalAmount, paypalRates, type PayPalTransaction } from "@/lib/paypal-map";
 import { accountBalance, partnerStatements, periodReport } from "@/lib/ledger-calc";
 import { suggestBooking } from "@/lib/bank-csv";
 import { formatMoney } from "@/lib/money";
@@ -60,6 +60,16 @@ describe("PayPal financial mapping", () => {
     const debit = refund("FX1", "-20.61", "T0200");
     debit.transaction_info.transaction_amount.currency_code = "EUR";
     const credit = refund("FX2", "21.90", "T0200");
+    const rates = paypalRates("");
+    expect(linkedPayPalRate(euroSale,[debit,credit],rates)?.rate).toBe(3.90236536);
+    expect(linkedPayPalRate(euroSale,[debit,credit,credit],rates)).toBeUndefined();
+    expect(linkedPayPalRate(euroSale,[debit],rates)).toBeUndefined();
+    const unrelated = structuredClone(credit);
+    unrelated.transaction_info.paypal_reference_id = "OTHER";
+    expect(linkedPayPalRate(euroSale,[debit,unrelated],rates)).toBeUndefined();
+    const partial = structuredClone(debit);
+    partial.transaction_info.transaction_amount.value = "-10.00";
+    expect(linkedPayPalRate(euroSale,[partial,credit],rates)).toBeUndefined();
     expect(mapPayPalSale(euroSale, [debit, credit], "live")).toMatchObject({
       currency: "EUR", amountFils: 2200, feeFils: 139, settledFils: 2061, amountRefundedFils: 0,
     });

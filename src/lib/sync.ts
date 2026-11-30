@@ -90,11 +90,10 @@ export async function syncToZoho(paymentId: string, opts: SyncOptions): Promise<
       });
     }
 
-    // 1. Payment must really be completed in Ziina.
-    step = "ziina_check";
+    // 1. Verify payment status with its gateway.
+    step = `${p.gateway}_check`;
     try {
-      if (p.gateway === "paypal") p = await refreshPayPalPayment(p);
-      p = await refreshFromZiina(p);
+      p = p.gateway === "paypal" ? await refreshPayPalPayment(p) : await refreshFromZiina(p);
     } catch (e) {
       // Intents created by another Ziina app (e.g. the online store's plugin) can't be read with this
       // token → 401/403. A payment already recorded as completed (signed webhook / CSV) is trusted as is.
@@ -106,6 +105,7 @@ export async function syncToZoho(paymentId: string, opts: SyncOptions): Promise<
       await log(p.id, "ziina_check", true, "تعذّر التحقق من Ziina (Unauthorized) — اعتُمدت بيانات الدفعة المسجلة");
     }
     if (p.status !== "completed") throw new Error(`الدفعة غير مكتملة (الحالة: ${p.status})`);
+    step = "valuation";
     if (p.currency !== "AED") throw new Error(`الدفعة ليست مقوّمة بالدرهم (العملة: ${p.currency}) — اضبط التحويل ثم حدّث من بوابة الدفع`);
 
     const reference = p.ziinaIntentId;

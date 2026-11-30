@@ -38,7 +38,12 @@ vi.mock("@/lib/db", () => ({
         const p = old ? { ...old, ...update } : { id: `p${state.payments.size+1}`, partnerAccountId: null, archived: false, ...create };
         state.payments.set(where.ziinaIntentId,p); return p;
       },
-      findMany: async ({where}:any) => where.currency?.in ? [...state.payments.values()].filter(p=>p.test===where.test&&where.currency.in.includes(p.currency)) : [],
+      findMany: async ({where}:any) => where.currency?.not ? [...state.payments.values()].filter(p=>p.test===where.test&&p.currency!==where.currency.not&&(!where.id.gt||p.id>where.id.gt)) : [],
+      updateMany: async ({where,data}:any) => {
+        const p = [...state.payments.values()].find(p=>Object.entries(where).every(([k,v])=>(p[k]??null)===v));
+        if (p) Object.assign(p,data);
+        return {count:p?1:0};
+      },
       count: async ({ where }: any) => [...state.payments.values()].filter(p=>p.gateway==="paypal"&&p.test===where.test&&p.currency!=="AED").length,
     },
     syncLog: { create: async ({ data }: any) => { state.logs.push(data); } },
@@ -115,6 +120,23 @@ describe("PayPal synchronization", () => {
     state.rows=[]; // conversion works even when the old sale is no longer in the reporting window
     expect(await syncPayPal()).toMatchObject({valuationPending:0});
     expect(state.payments.get("paypal:live:SALE1")).toMatchObject({currency:"AED",amountFils:40000,feeFils:2000});
+  });
+  it("recovers a blocked EUR sale from both linked PayPal conversion legs and freezes its valuation", async () => {
+    const eur = sale({transaction_amount:{currency_code:"EUR",value:"22"},fee_amount:{currency_code:"EUR",value:"-1.39"}});
+    const fx = (id:string, currency:string, value:string) => sale({
+      transaction_id:id,transaction_status:"S",transaction_event_code:"T0200",paypal_reference_id_type:"TXN",
+      paypal_reference_id:"SALE1",transaction_amount:{currency_code:currency,value},fee_amount:undefined,
+    });
+    const debit=fx("D","EUR","-20.61"), credit=fx("C","USD","21.90");
+    state.rows=[eur,debit]; await syncPayPal();
+    const key="paypal:live:SALE1";
+    Object.assign(state.payments.get(key),{partnerAccountId:"partner",zohoStatus:"error",lastError:"[ziina_check] الدفعة ليست مقوّمة بالدرهم (العملة: EUR)"});
+    state.rows=[credit]; await syncPayPal();
+    expect(state.payments.get(key)).toMatchObject({partnerAccountId:"partner",originalAmountFils:2200,originalFeeFils:139,
+      currency:"AED",amountFils:8585,feeFils:542,settledFils:8043,exchangeRate:3.90236536,zohoStatus:"not_synced",lastError:null});
+    expect(state.logs.at(-1).detail).toContain("PayPal FX D/C");
+    vi.stubEnv("PAYPAL_AED_RATES",'{"EUR":5}'); state.rows=[eur]; await syncPayPal();
+    expect(state.payments.get(key).settledFils).toBe(8043);
   });
   it("does not advance the cursor on upstream failure and always releases its lease", async () => {
     state.fail=true;

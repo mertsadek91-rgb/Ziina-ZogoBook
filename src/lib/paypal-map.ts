@@ -57,6 +57,29 @@ export function paypalRates(raw = process.env.PAYPAL_AED_RATES ?? ""): Record<st
 
 export function paypalExternalId(id: string, mode: string) { return `paypal:${mode}:${id}`; }
 
+/** Value a sale from PayPal's conversion of its entire net receipt, using only
+ * posted conversion legs explicitly referenced to this sale. */
+export function linkedPayPalRate(sale: PayPalTransaction, related: PayPalTransaction[], rates: Record<string, number>) {
+  const original = sale.transaction_info;
+  const currency = original.transaction_amount.currency_code;
+  const legs = related.map(row => row.transaction_info).filter(i =>
+    i.transaction_event_code === "T0200" && i.transaction_status === "S" &&
+    i.paypal_reference_id_type === "TXN" && i.paypal_reference_id === original.transaction_id);
+  if (legs.length !== 2 || original.transaction_status !== "S") return;
+  const debit = legs.find(i => i.transaction_amount.currency_code === currency);
+  const credit = legs.find(i => i.transaction_amount.currency_code !== currency);
+  if (!debit || !credit || legs.some(i => i.fee_amount && paypalAmount(i.fee_amount) !== 0)) return;
+  if (original.fee_amount && original.fee_amount.currency_code !== currency) return;
+  const net = paypalAmount(original.transaction_amount) + (original.fee_amount ? paypalAmount(original.fee_amount) : 0);
+  const received = paypalAmount(credit.transaction_amount);
+  const target = credit.transaction_amount.currency_code;
+  if (net <= 0 || paypalAmount(debit.transaction_amount) !== -net || received <= 0 || !rates[target]) return;
+  const ratio = (received / 10 ** decimalsOf(target)) / (net / 10 ** decimalsOf(currency));
+  const rate = Math.round(rates[target] * ratio * 1e8) / 1e8;
+  if (rate <= 0 || rate > 1000000) return;
+  return { rate, source: `PayPal FX ${debit.transaction_id}/${credit.transaction_id}: ${debit.transaction_amount.value} ${currency}, +${credit.transaction_amount.value} ${target}; ${rates[target]} AED/${target}` };
+}
+
 /** Rebuild from stored events, never add a refund again on every sync. Rates are frozen per sale. */
 export function mapPayPalSale(t: PayPalTransaction, related: PayPalTransaction[], mode: string, rate?: number | null) {
   if (!isPayPalSale(t)) throw new Error("PayPal: not a received customer payment");

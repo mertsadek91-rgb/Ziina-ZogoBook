@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Payment } from "@prisma/client";
 import { prisma, getSetting, setSetting } from "./db";
-import { isPayPalSale, isPayPalSaleAdjustment, mapPayPalSale, paypalExternalId, paypalRates, type PayPalTransaction } from "./paypal-map";
+import { isPayPalSale, isPayPalSaleAdjustment, linkedPayPalRate, mapPayPalSale, paypalExternalId, paypalRates, type PayPalTransaction } from "./paypal-map";
 import { PayPalError, listPayPalTransactions, paypalConfigured, paypalCursorKey, paypalMode } from "./paypal";
 
 const DAY = 86400000;
@@ -37,14 +37,17 @@ async function storeEvents(rows: PayPalTransaction[], mode: string): Promise<Set
   return affected;
 }
 
-async function rebuildPayment(id: string, mode: string, rates: Record<string, number>, summary: PayPalSyncSummary) {
+async function rebuildPayment(id: string, mode: string, rates: Record<string, number>, summary: PayPalSyncSummary, valuationOnly = false) {
   const events = await prisma.payPalEvent.findMany({ where: { mode, OR: [{ transactionId: id }, { referenceId: id }] } });
   const payloads = events.map(e => e.payload as unknown as PayPalTransaction);
   const sale = payloads.find(e => e.transaction_info.transaction_id === id && isPayPalSale(e));
   if (!sale) return;
   const externalId = paypalExternalId(id, mode);
   const existing = await prisma.payment.findUnique({ where: { ziinaIntentId: externalId } });
-  const rate = existing?.exchangeRate ? Number(existing.exchangeRate) : rates[sale.transaction_info.transaction_amount.currency_code.toUpperCase()];
+  const configuredRate = rates[sale.transaction_info.transaction_amount.currency_code.toUpperCase()];
+  const conversion = !existing?.exchangeRate && !configuredRate ? linkedPayPalRate(sale, payloads, rates) : undefined;
+  const rate = existing?.exchangeRate ? Number(existing.exchangeRate) : configuredRate ?? conversion?.rate;
+  if (valuationOnly && (!rate || existing?.currency === "AED")) return;
   const fields = mapPayPalSale(sale, payloads, mode, rate);
   const { createdAt: _date, customerName, customerEmail, customerPhone, message, orderNumber, ...owned } = fields;
   const payment = await prisma.payment.upsert({
@@ -52,11 +55,17 @@ async function rebuildPayment(id: string, mode: string, rates: Record<string, nu
     update: { ...owned, ...(!existing?.customerName ? { customerName } : {}), ...(!existing?.customerEmail ? { customerEmail } : {}), ...(!existing?.customerPhone ? { customerPhone } : {}), ...(!existing?.message ? { message } : {}), ...(!existing?.orderNumber ? { orderNumber } : {}) },
   });
   summary[existing ? "updated" : "created"]++;
+  if (fields.currency === "AED" && existing?.lastError && /^\[(ziina_check|paypal_check|valuation)\] الدفعة ليست مقوّمة بالدرهم/.test(existing.lastError)) {
+    await prisma.payment.updateMany({
+      where: { id: payment.id, lastError: existing.lastError, currency: "AED", zohoStatus: "error", zohoInvoiceId: null, zohoContactId: null, zohoPaymentId: null },
+      data: { lastError: null, zohoStatus: "not_synced" },
+    });
+  }
   if (existing && existing.amountRefundedFils !== fields.amountRefundedFils) summary.refundsUpdated++;
   const accountedIds = events.filter(e => (e.transactionId === id && isPayPalSale(e.payload as unknown as PayPalTransaction)) || (e.referenceId === id && (e.payload as unknown as PayPalTransaction).transaction_info.transaction_status === "S" && isPayPalSaleAdjustment(e.eventCode))).map(e => e.id);
   await prisma.payPalEvent.updateMany({ where: { id: { in: accountedIds } }, data: { accounted: true } });
   if (!existing || existing.status !== fields.status || existing.feeFils !== fields.feeFils || existing.amountRefundedFils !== fields.amountRefundedFils || existing.currency !== fields.currency) {
-    await prisma.syncLog.create({ data: { paymentId: payment.id, step: "paypal", success: true, detail: `PayPal ${id}: ${fields.status}; ${fields.originalCurrency}; ${rate ? `AED rate ${rate}` : "awaiting AED valuation"}; fees ${fields.originalFeeFils}; refunded ${fields.amountRefundedFils}` } });
+    await prisma.syncLog.create({ data: { paymentId: payment.id, step: "paypal", success: true, detail: `PayPal ${id}: ${fields.status}; ${fields.originalCurrency}; ${rate ? `AED rate ${rate}` : "awaiting AED valuation"}; fees ${fields.originalFeeFils}; refunded ${fields.amountRefundedFils}${conversion ? "; " + conversion.source : ""}` } });
   }
 }
 
@@ -96,8 +105,16 @@ export async function syncPayPal(): Promise<PayPalSyncSummary> {
     }
     summary.catchUpPending = start < end;
     // A newly configured FX rate must also value older imported payments outside the API overlap.
-    const unvalued = await prisma.payment.findMany({ where: { gateway: "paypal", test: mode === "sandbox", currency: { in: Object.keys(rates).filter(c=>c!=="AED") } }, take: 100, orderBy: { createdAt: "asc" } });
-    for (const payment of unvalued) await rebuildPayment(payment.ziinaIntentId.slice(`paypal:${mode}:`.length), mode, rates, summary);
+    let afterId: string | undefined;
+    for (;;) {
+      const unvalued: Pick<Payment, "id" | "ziinaIntentId">[] = await prisma.payment.findMany({
+        where: { gateway: "paypal", test: mode === "sandbox", currency: { not: "AED" }, id: { gt: afterId } },
+        select: { id: true, ziinaIntentId: true }, orderBy: { id: "asc" }, take: 100,
+      });
+      for (const payment of unvalued) await rebuildPayment(payment.ziinaIntentId.slice(`paypal:${mode}:`.length), mode, rates, summary, true);
+      if (unvalued.length < 100) break;
+      afterId = unvalued[unvalued.length - 1].id;
+    }
     // Pending eChecks can settle after the rolling overlap has passed.
     const pending = await prisma.payment.findMany({ where: { gateway: "paypal", test: mode === "sandbox", status: "pending", createdAt: { lt: start } }, take: 5, orderBy: { updatedAt: "asc" } });
     for (const payment of pending) await refreshPayPalPayment(payment);
