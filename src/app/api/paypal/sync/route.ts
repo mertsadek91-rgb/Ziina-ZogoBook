@@ -9,7 +9,7 @@ export async function POST() {
   } catch (error) {
     if (error instanceof PayPalError && error.status === 403) {
       return NextResponse.json({
-        error: "PayPal رفض قراءة سجل الدفعات. فعّل Transaction Search في تطبيق Live واضغط Save Changes. إذا حفظتها حديثاً، قد تبقى أذونات رمز الوصول القديم حتى انتهاء صلاحيته (قد يصل ذلك إلى 9 ساعات).",
+        error: error.message,
         code: "PAYPAL_PERMISSION_DENIED",
       }, { status: 403 });
     }

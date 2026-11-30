@@ -41,7 +41,7 @@ async function get<T>(path: string, query: Record<string, string> = {}): Promise
     if (!response.ok) throw new PayPalError(response.status === 403
       ? path === "/v1/reporting/balances"
         ? "PayPal: إذن قراءة الرصيد غير متاح لهذا التطبيق (reporting/balances/read)"
-        : "PayPal: فعّل صلاحية Transaction Search للتطبيق ثم أعد فحص الاتصال"
+        : "PayPal رفض طلب Transaction Search في وضع " + paypalMode() + ". تحقق من تطابق تطبيق PayPal مع Client ID المستخدم على الخادم."
       : `PayPal: ${data.name ?? response.status} — ${data.message ?? "request failed"}`, response.status);
     return data as T;
   }
@@ -58,10 +58,18 @@ export async function listPayPalTransactions(from: Date, to: Date, transactionId
     const response = await get<{ transaction_details?: PayPalTransaction[]; total_pages?: number; total_items?: number }>("/v1/reporting/transactions", {
       start_date: from.toISOString(), end_date: to.toISOString(), fields: "all", balance_affecting_records_only: "Y", page_size: "500", page: String(page), ...(transactionId ? { transaction_id: transactionId } : {}),
     });
-    if (!Array.isArray(response.transaction_details)) throw new PayPalError("PayPal: invalid transaction response");
-    result.push(...response.transaction_details);
+    const rows = response?.transaction_details;
+    // PayPal can omit transaction_details when the search found zero transactions.
+    if (page === 1 && response?.total_items === 0 && (rows === undefined || (Array.isArray(rows) && rows.length === 0)) && (response.total_pages ?? 0) <= 1) return [];
+    if (!Array.isArray(rows) || (rows.length === 0 && (response.total_items || response.total_pages))) {
+      throw new PayPalError("PayPal: invalid transaction response");
+    }
+    result.push(...rows);
     const pages = response.total_pages ?? Math.ceil((response.total_items ?? result.length) / 500);
-    if (page >= pages) return result;
+    if (page >= pages) {
+      if (response.total_items !== undefined && response.total_items !== result.length) throw new PayPalError("PayPal: incomplete transaction response");
+      return result;
+    }
   }
   throw new PayPalError("PayPal: too many pages; use a shorter import window");
 }

@@ -13,7 +13,7 @@ describe("PayPal sync HTTP failures", () => {
     const response=await POST();
     expect(response.status).toBe(403);
     expect(response.headers.get("content-type")).toContain("application/json");
-    expect(await response.json()).toMatchObject({code:"PAYPAL_PERMISSION_DENIED",error:expect.stringContaining("Save Changes")});
+    expect(await response.json()).toMatchObject({code:"PAYPAL_PERMISSION_DENIED",error:"Transaction Search denied"});
   });
   it("does not call PayPal with missing configuration", async () => {
     mocks.configured=false;

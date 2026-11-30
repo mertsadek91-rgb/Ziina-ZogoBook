@@ -29,6 +29,15 @@ describe("PayPal reporting client", () => {
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes("secret-never-in-url"))).toBe(true);
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer token");
   });
+  it("accepts a zero-result reporting window without transaction_details", async () => {
+    fetchMock.mockResolvedValueOnce(json({ access_token: "token" }))
+      .mockResolvedValueOnce(json({ page: 1, total_pages: 0, total_items: 0 }));
+    await expect(listPayPalTransactions(new Date("2026-11-01"), new Date("2026-11-02"))).resolves.toEqual([]);
+  });
+  it.each([{}, { total_items: 1 }, { total_items: 0, total_pages: 2 }, { total_items: 2, total_pages: 1, transaction_details: [{}] }])("rejects ambiguous or incomplete successful reports", async body => {
+    fetchMock.mockResolvedValueOnce(json({ access_token: "token" })).mockResolvedValueOnce(json(body));
+    await expect(listPayPalTransactions(new Date("2026-11-01"), new Date("2026-11-02"))).rejects.toThrow(/transaction response/);
+  });
   it("renews an expired token once on a 401 without switching to a different host", async () => {
     fetchMock.mockResolvedValueOnce(json({ access_token: "old", expires_in: 3600 }))
       .mockResolvedValueOnce(json({}, 401))
